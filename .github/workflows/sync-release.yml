@@ -1,0 +1,29 @@
+# Copies a release to GitHub Releases here once its installers are on the download site (scripts/sync-release.mjs).
+# The release workflow starts it with a repository_dispatch; it holds no cloud credentials and reads only public URLs.
+# A failed sync is rerun from this run ("Re-run failed jobs"): the payload stays with the event and finished files are skipped.
+name: sync-release
+
+on:
+  repository_dispatch:
+    types: [coo-release]
+
+permissions:
+  contents: write
+
+# Two syncs of the same tag would both create a draft or replace the same assets; one at a time per tag.
+concurrency:
+  group: sync-release-${{ github.event.client_payload.release.tag }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The payload reaches the script only through the event file, never through this command line.
+      - name: Download, check and upload the release files
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/sync-release.mjs
